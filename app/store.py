@@ -14,6 +14,7 @@ import secrets
 import time
 
 from .models import CATEGORIES, PRIORITIES, SENTIMENTS, Ticket
+from .parsing import make_ticket_id, one_of
 
 TABLE_DEFAULT = "qwendesk_tickets"
 PARTITION = "TICKET"
@@ -40,19 +41,8 @@ def enabled() -> bool:
     return all(_conf())
 
 
-def make_ticket_id(ts_ms: int, suffix: str) -> str:
-    """Inverse-timestamp id: ascending key order == newest first."""
-    inv = 9_999_999_999_999 - int(ts_ms)
-    return f"{inv:013d}-{suffix}"
-
-
 def new_ticket_id() -> str:
     return make_ticket_id(int(time.time() * 1000), secrets.token_hex(3))
-
-
-def _clamp(value: object, allowed: tuple[str, ...], default: str) -> str:
-    s = str(value).strip().lower() if value is not None else ""
-    return s if s in allowed else default
 
 
 def _get_client():
@@ -107,9 +97,9 @@ def list_tickets(limit: int = 50) -> list[Ticket]:
             Ticket(
                 id=str(pk.get("id", "")),
                 message=str(attrs.get("message", "")),
-                category=_clamp(attrs.get("category"), CATEGORIES, "other"),
-                priority=_clamp(attrs.get("priority"), PRIORITIES, "medium"),
-                sentiment=_clamp(attrs.get("sentiment"), SENTIMENTS, "neutral"),
+                category=one_of(attrs.get("category"), CATEGORIES, "other"),
+                priority=one_of(attrs.get("priority"), PRIORITIES, "medium"),
+                sentiment=one_of(attrs.get("sentiment"), SENTIMENTS, "neutral"),
                 summary=str(attrs.get("summary", "")),
                 draft_reply=str(attrs.get("draft_reply", "")),
                 model=str(attrs.get("model", "")),

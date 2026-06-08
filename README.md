@@ -1,5 +1,7 @@
 # qwendesk
 
+[![CI](https://github.com/MukundaKatta/qwendesk/actions/workflows/ci.yml/badge.svg)](https://github.com/MukundaKatta/qwendesk/actions/workflows/ci.yml)
+
 **Qwen-powered support triage on Alibaba Cloud.** Paste a customer message → **Qwen** (via Model Studio / DashScope) classifies it (category, priority, sentiment), writes a draft reply, and the ticket is stored in **Alibaba Cloud Tablestore**. A FastAPI dashboard lists the queue.
 
 > Built for the **Global AI Hackathon Series with Qwen Cloud**. Both mandatory dependencies are exercised in code: **Qwen models** (`app/qwen.py`) and an **Alibaba Cloud backend** (`app/store.py`, Tablestore).
@@ -86,23 +88,44 @@ curl -X POST http://localhost:8000/api/triage \
 
 ## Tests
 
+The pure, dependency-free helpers in [`app/parsing.py`](app/parsing.py) (JSON
+extraction, enum normalisation, ticket-id ordering) run under the **standard
+library** with nothing installed — handy in CI for fast feedback and on minimal
+Python builds:
+
+```bash
+python -m unittest discover -s tests
+```
+
+The full suite (including the FastAPI/Pydantic models and the API routes) runs
+under **pytest** once the dev dependencies are installed:
+
 ```bash
 pip install -r requirements-dev.txt
 pytest -q
 ```
 
-Covers the pure triage parser (clean/fenced/invalid/garbage JSON), the newest-first id ordering, and the API routes (health, 503-without-key, full triage→store→list flow via a mocked Qwen call). No Alibaba credentials needed — the SDKs are lazy-imported.
+The pytest-only modules skip themselves automatically when their dependencies
+are absent, so the `unittest` command above stays green either way. Coverage
+spans the triage parser (clean/fenced/invalid/garbage JSON, plus braces and
+escaped quotes inside string values), the newest-first id ordering, and the API
+routes (health, 503-without-key, full triage→store→list flow via a mocked Qwen
+call). No Alibaba credentials are needed — the SDKs are lazy-imported.
 
 ## Layout
 
 ```
-app/qwen.py     Qwen (DashScope) call + pure JSON parser
+app/qwen.py     Qwen (DashScope) call + triage parsing
 app/store.py    Alibaba Cloud Tablestore CRUD (+ in-memory fallback)
+app/parsing.py  Pure helpers (JSON extraction, enum clamp, ticket ids) — no third-party deps
+app/models.py   Pydantic models + dashboard rollup
 app/main.py     FastAPI routes + dashboard
+app/py.typed    PEP 561 marker (the package ships type hints)
 app/templates/  index.html
 scripts/        create_table.py · seed.py
-tests/          test_triage.py · test_api.py
+tests/          test_parsing.py (stdlib) · test_triage.py · test_api.py (pytest)
 docs/           architecture.md
+.github/        workflows/ci.yml
 ```
 
 MIT.
