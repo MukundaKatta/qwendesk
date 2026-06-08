@@ -1,7 +1,14 @@
-import app.main as main
-from app import store
-from app.models import TriageResult
-from fastapi.testclient import TestClient
+import unittest
+
+# The API tests require FastAPI (and its test client). Skip cleanly under bare
+# `unittest discover` when those are absent; pytest runs them with deps present.
+try:
+    import app.main as main
+    from app import store
+    from app.models import TriageResult
+    from fastapi.testclient import TestClient
+except ModuleNotFoundError as exc:  # pragma: no cover - depends on environment
+    raise unittest.SkipTest(f"runtime dependency missing: {exc.name}") from exc
 
 client = TestClient(main.app)
 

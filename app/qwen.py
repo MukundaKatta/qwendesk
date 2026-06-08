@@ -7,10 +7,13 @@ from __future__ import annotations
 
 import json
 import os
-import re
-from typing import Optional
 
 from .models import CATEGORIES, PRIORITIES, SENTIMENTS, TriageResult
+from .parsing import extract_json, one_of
+
+# Backwards-compatible private aliases (pure logic now lives in app.parsing).
+_extract_json = extract_json
+_one_of = one_of
 
 SYSTEM_PROMPT = (
     "You are a customer-support triage assistant. Read the user's message and "
@@ -29,36 +32,9 @@ def build_messages(message: str) -> list[dict[str, str]]:
     ]
 
 
-def _extract_json(text: str) -> Optional[str]:
-    """Pull the first JSON object out of a model response (fenced or bare)."""
-    if not text:
-        return None
-    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
-    if fenced:
-        return fenced.group(1)
-    start = text.find("{")
-    if start == -1:
-        return None
-    depth = 0
-    for i in range(start, len(text)):
-        if text[i] == "{":
-            depth += 1
-        elif text[i] == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start : i + 1]
-    return None
-
-
-def _one_of(value: object, allowed: tuple[str, ...], default: str) -> str:
-    if isinstance(value, str) and value.strip().lower() in allowed:
-        return value.strip().lower()
-    return default
-
-
 def parse_triage(text: str) -> TriageResult:
     """Pure: turn raw model text into a validated TriageResult, never raising."""
-    raw = _extract_json(text or "")
+    raw = extract_json(text or "")
     data: dict = {}
     if raw:
         try:
@@ -71,9 +47,9 @@ def parse_triage(text: str) -> TriageResult:
     if not summary:
         summary = (text or "").strip()[:200]
     return TriageResult(
-        category=_one_of(data.get("category"), CATEGORIES, "other"),
-        priority=_one_of(data.get("priority"), PRIORITIES, "medium"),
-        sentiment=_one_of(data.get("sentiment"), SENTIMENTS, "neutral"),
+        category=one_of(data.get("category"), CATEGORIES, "other"),
+        priority=one_of(data.get("priority"), PRIORITIES, "medium"),
+        sentiment=one_of(data.get("sentiment"), SENTIMENTS, "neutral"),
         summary=summary,
         draft_reply=str(data.get("draft_reply") or "").strip()[:2000],
     )
